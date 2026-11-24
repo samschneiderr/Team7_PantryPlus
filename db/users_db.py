@@ -64,3 +64,15 @@ def update_user(user_id, household=None, diet=None):
         conn.execute("UPDATE users SET diet = ? WHERE id = ?", (diet, user_id))
     conn.commit()
     conn.close()
+def reset_password(email, new_password):
+    """Set a new password for the account with this email, hashed the same way as signup.
+    Returns True if the account exists and was updated, False if no account has this email."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.execute(
+        "UPDATE users SET password = ? WHERE email = ?",
+        (_hash_password(new_password), email)
+    )
+    conn.commit()
+    updated = cur.rowcount > 0
+    conn.close()
+    return updated

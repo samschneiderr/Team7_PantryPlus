@@ -62,7 +62,11 @@ function Login() {
         <button type="submit" className="btn-primary">Log In</button>
       </form>
 
-      <p className="subtitle" style={{ marginTop: '16px' }}>
+      <p className="subtitle" style={{ marginTop: '16px', textAlign: 'center' }}>
+        <Link to="/forgot-password">Forgot Password?</Link>
+      </p>
+
+      <p className="subtitle" style={{ marginTop: '4px' }}>
         New here? <Link to="/signup">Create an account</Link>
       </p>
     </div>

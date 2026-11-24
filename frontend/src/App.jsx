@@ -13,6 +13,7 @@ import Add from './pages/Add'
 import Inventory from './pages/Inventory'
 import ScanCamera from './pages/ScanCamera'
 import './App.css'
+import ForgotPassword from './pages/ForgotPassword'
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<SignUp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/edit-profile" element={<EditProfile />} />
             <Route path="/scan" element={<ScanCamera />} />
             <Route path="/add" element={<Add />} />

@@ -4,7 +4,7 @@ from datetime import date
 from urllib.parse import urlparse, parse_qs
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from db.pantry_db import init_db, get_items_for_user, get_item, add_item, mark_item_used, mark_item_discarded, update_item, reduce_quantity
-from db.users_db import init_users_db, create_user, get_user_by_email, update_user, verify_password
+from db.users_db import init_users_db, create_user, get_user_by_email, update_user, verify_password, reset_password
 from db.activity_db import init_activity_db, log_activity, get_activity_for_user
 from scan_to_add import lookup_barcode_online
 from db.shopping_db import init_shopping_db, get_shopping_list, add_to_shopping_list, remove_from_shopping_list, get_frequently_wasted_items
@@ -161,6 +161,24 @@ class PantryRequestHandler(BaseHTTPRequestHandler):
             user_id = data.get("user_id")
             if item_name and user_id:
                 remove_from_shopping_list(user_id, item_name)
+            self._send_json(200, {"success": True})
+
+        elif parsed.path == "/api/forgot-password":
+            data = self._read_json_body()
+            email = data.get("email")
+            new_password = data.get("new_password")
+
+            if not email or not new_password:
+                self._send_json(400, {"error": "Email and new password are required"})
+                return
+            if len(new_password) < 6:
+                self._send_json(400, {"error": "Password must be at least 6 characters"})
+                return
+
+            reset_password(email, new_password)
+            # Always respond the same way, whether or not the email matched an
+            # account, so a wrong-email attempt can't be used to find out which
+            # emails are registered.
             self._send_json(200, {"success": True})
 
         elif parsed.path.startswith("/api/items/") and parsed.path.endswith("/status"):
