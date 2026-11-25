@@ -8,6 +8,7 @@ from db.users_db import init_users_db, create_user, get_user_by_email, update_us
 from db.activity_db import init_activity_db, log_activity, get_activity_for_user
 from scan_to_add import lookup_barcode_online
 from db.shopping_db import init_shopping_db, get_shopping_list, add_to_shopping_list, remove_from_shopping_list, get_frequently_wasted_items
+from item_validation import validate_new_item
 
 PORT = 5001
 
@@ -93,24 +94,21 @@ class PantryRequestHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/items":
             data = self._read_json_body()
-            name = data.get("name")
-            quantity = data.get("quantity")
-            unit = data.get("unit", "")
-            category = data.get("category", "")
-            expiration_date_str = data.get("expiration_date")
-            user_id = data.get("user_id")
+            user_id = data.get("user_id") if isinstance(data, dict) else None
 
             if not user_id:
                 self._send_json(400, {"error": "user_id is required"})
                 return
-            if not name or quantity is None or float(quantity) <= 0:
-                self._send_json(400, {"error": "Name is required and quantity must be above 0"})
+
+            item, error = validate_new_item(data)
+            if error:
+                self._send_json(400, {"error": error})
                 return
 
-            exp_date = date.fromisoformat(expiration_date_str) if expiration_date_str else None
-            item_id = add_item(name, float(quantity), unit, exp_date, category, user_id=user_id)
-            log_activity(user_id, "added", name)
-            self._send_json(201, {"id": item_id, "name": name})
+            item_id = add_item(item["name"], item["quantity"], item["unit"],
+                               item["expiration_date"], item["category"], user_id=user_id)
+            log_activity(user_id, "added", item["name"])
+            self._send_json(201, {"id": item_id, "name": item["name"]})
 
         elif parsed.path == "/api/shopping-list/add":
             data = self._read_json_body()
