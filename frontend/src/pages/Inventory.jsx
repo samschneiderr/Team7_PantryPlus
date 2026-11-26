@@ -13,10 +13,44 @@ const isLowStock = (item) => item.status === 'active' && item.quantity < 2
 
 const TABS = ['Active', 'Low Stock', 'Used', 'Thrown Out']
 
+const SORT_OPTIONS = [
+  { value: 'expiration-asc', label: 'Expiration (soonest first)' },
+  { value: 'expiration-desc', label: 'Expiration (latest first)' },
+  { value: 'name-asc', label: 'Name (A–Z)' },
+  { value: 'name-desc', label: 'Name (Z–A)' },
+  { value: 'quantity-asc', label: 'Quantity (low to high)' },
+  { value: 'quantity-desc', label: 'Quantity (high to low)' },
+]
+
+const DEFAULT_SORT = 'expiration-asc'
+
+const normalizeCategory = (category) => (category || '').trim().toLowerCase()
+
+// Items with no expiration date always go last
+function sortItems(list, sortBy) {
+  const [field, direction] = sortBy.split('-')
+  const flip = direction === 'desc' ? -1 : 1
+
+  return [...list].sort((a, b) => {
+    if (field === 'expiration') {
+      if (!a.expiration_date && !b.expiration_date) return 0
+      if (!a.expiration_date) return 1
+      if (!b.expiration_date) return -1
+      return a.expiration_date.localeCompare(b.expiration_date) * flip
+    }
+    if (field === 'name') {
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) * flip
+    }
+    return (a.quantity - b.quantity) * flip
+  })
+}
+
 function Inventory() {
   const { currentUser } = useUser()
   const [items, setItems] = useState([])
   const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState(DEFAULT_SORT)
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [selectedItem, setSelectedItem] = useState(null)
   const [activeTab, setActiveTab] = useState('Active')
   const [addedNames, setAddedNames] = useState([])
@@ -59,17 +93,46 @@ function Inventory() {
     setAddedNames((prev) => [...prev, itemName])
   }
 
-  const matchesSearch = (item) => item.name.toLowerCase().includes(search.toLowerCase())
+  const categories = []
+  items.forEach((item) => {
+    const name = (item.category || '').trim()
+    if (name && !categories.some((c) => normalizeCategory(c) === normalizeCategory(name))) {
+      categories.push(name)
+    }
+  })
+  categories.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
 
-  const activeItems = items.filter((item) => item.status === 'active' && matchesSearch(item))
-    .sort((a, b) => a.quantity - b.quantity)
-  const lowStockItems = items.filter((item) => isLowStock(item) && matchesSearch(item))
-  const usedItems = items.filter((item) => item.status === 'used' && matchesSearch(item))
-  const thrownOutItems = items.filter((item) => item.status === 'thrown_out' && matchesSearch(item))
+  const matchesFilters = (item) =>
+    item.name.toLowerCase().includes(search.toLowerCase()) &&
+    (!categoryFilter || normalizeCategory(item.category) === normalizeCategory(categoryFilter))
+
+  const filtersActive = search !== '' || categoryFilter !== '' || sortBy !== DEFAULT_SORT
+
+  const clearFilters = () => {
+    setSearch('')
+    setCategoryFilter('')
+    setSortBy(DEFAULT_SORT)
+  }
+
+  const visibleItems = sortItems(items.filter(matchesFilters), sortBy)
+
+  const activeItems = visibleItems.filter((item) => item.status === 'active')
+  const lowStockItems = visibleItems.filter(isLowStock)
+  const usedItems = visibleItems.filter((item) => item.status === 'used')
+  const thrownOutItems = visibleItems.filter((item) => item.status === 'thrown_out')
+
+  const renderEmpty = (message) => (
+    <div className="empty">
+      <p>{filtersActive ? 'No items match your filters.' : message}</p>
+      {filtersActive && (
+        <button className="icon-btn" onClick={clearFilters}>Clear filters</button>
+      )}
+    </div>
+  )
 
   const renderActiveTab = () => (
     activeItems.length === 0 ? (
-      <div className="empty"><p>No active items found.</p></div>
+      renderEmpty('No active items found.')
     ) : (
       <div className="settings-list">
         {activeItems.map((item) => {
@@ -109,7 +172,7 @@ function Inventory() {
 
   const renderLowStockTab = () => (
     lowStockItems.length === 0 ? (
-      <div className="empty"><p>Nothing is low on stock right now.</p></div>
+      renderEmpty('Nothing is low on stock right now.')
     ) : (
       <div className="settings-list">
         {lowStockItems.map((item) => (
@@ -132,7 +195,7 @@ function Inventory() {
 
   const renderSimpleTab = (list, label) => (
     list.length === 0 ? (
-      <div className="empty"><p>No {label.toLowerCase()} items found.</p></div>
+      renderEmpty(`No ${label.toLowerCase()} items found.`)
     ) : (
       <div className="settings-list">
         {list.map((item) => (
@@ -159,6 +222,32 @@ function Inventory() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+      </div>
+
+      <div className="field" style={{ display: 'flex', gap: '8px' }}>
+        <select
+          className="value"
+          style={{ flex: 1, border: '1px solid var(--border)', outline: 'none' }}
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          aria-label="Sort by"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+        <select
+          className="value"
+          style={{ flex: 1, border: '1px solid var(--border)', outline: 'none' }}
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          aria-label="Filter by category"
+        >
+          <option value="">All categories</option>
+          {categories.map((category) => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
       </div>
 
       <div className="inventory-tabbar">
