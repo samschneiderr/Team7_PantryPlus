@@ -47,10 +47,6 @@ function Profile() {
           <span>Household Size</span>
           <span className="settings-value">{currentUser.household} people</span>
         </div>
-        <div className="settings-row">
-          <span>Dietary Preferences</span>
-          <span className="settings-value">{currentUser.diet}</span>
-        </div>
       </div>
 
       <div className="section-label">Account</div>

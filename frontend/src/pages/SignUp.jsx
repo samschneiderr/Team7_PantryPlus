@@ -10,7 +10,6 @@ function SignUp() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [household, setHousehold] = useState('1')
-  const [diet, setDiet] = useState('None')
   const [error, setError] = useState('')
 
   const handleSubmit = async (e) => {
@@ -23,7 +22,7 @@ function SignUp() {
     }
 
     try {
-      await signUp({ name, email, password, household, diet })
+      await signUp({ name, email, password, household })
       navigate('/profile')
     } catch (err) {
       setError(err.message)
@@ -79,21 +78,6 @@ function SignUp() {
             value={household}
             onChange={(e) => setHousehold(e.target.value)}
           />
-        </div>
-        <div className="field">
-          <label>Dietary Preferences</label>
-          <select
-            className="value"
-            style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent' }}
-            value={diet}
-            onChange={(e) => setDiet(e.target.value)}
-          >
-            <option>None</option>
-            <option>Vegetarian</option>
-            <option>Vegan</option>
-            <option>Gluten-Free</option>
-            <option>Dairy-Free</option>
-          </select>
         </div>
 
         {error && (

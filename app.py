@@ -202,7 +202,8 @@ class PantryRequestHandler(BaseHTTPRequestHandler):
             if amount is not None and amount < item.quantity:
                 reduce_quantity(item_id, amount)
                 add_item(item.name, amount, item.unit, item.expiration_date, item.category, status=new_status, user_id=user_id)
-                log_activity(user_id, new_status, f"{amount} {item.unit} of {item.name}")
+                unit_part = f" {item.unit}" if item.unit else ""
+                log_activity(user_id, new_status, f"{amount}{unit_part} of {item.name}")
             else:
                 if new_status == "used":
                     mark_item_used(item_id)

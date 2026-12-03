@@ -9,7 +9,6 @@ function Add() {
 
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState('')
-  const [unit, setUnit] = useState('')
   const [category, setCategory] = useState('')
   const [expirationDate, setExpirationDate] = useState('')
   const [errors, setErrors] = useState({})
@@ -60,7 +59,6 @@ function Add() {
   const clearForm = () => {
     setName('')
     setQuantity('')
-    setUnit('')
     setCategory('')
     setExpirationDate('')
     setScanMessage('')
@@ -82,7 +80,6 @@ function Add() {
         body: JSON.stringify({
           name,
           quantity: Number(quantity),
-          unit,
           category,
           expiration_date: expirationDate || null,
           user_id: currentUser.id,
@@ -142,18 +139,6 @@ function Add() {
             placeholder="1"
           />
           {errors.quantity && <p style={{ color: '#c0392b', fontSize: '12px', marginTop: '4px' }}>{errors.quantity}</p>}
-        </div>
-
-        <div className="field">
-          <label>Unit</label>
-          <input
-            type="text"
-            className="value"
-            style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent' }}
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            placeholder="jar, lb, carton..."
-          />
         </div>
 
         <div className="field">
