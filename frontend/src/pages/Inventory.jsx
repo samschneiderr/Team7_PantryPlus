@@ -121,6 +121,13 @@ function Inventory() {
   const usedItems = visibleItems.filter((item) => item.status === 'used')
   const thrownOutItems = visibleItems.filter((item) => item.status === 'thrown_out')
 
+  // Pantry Health counts always reflect the whole inventory, not the
+  // current search/filter/tab selection
+  const allActiveItems = items.filter((item) => item.status === 'active')
+  const expiredCount = allActiveItems.filter((item) => item.days_left !== null && item.days_left < 0).length
+  const soonCount = allActiveItems.filter((item) => item.days_left !== null && item.days_left >= 0 && item.days_left <= 3).length
+  const freshCount = allActiveItems.filter((item) => item.days_left === null || item.days_left > 3).length
+
   const renderEmpty = (message) => (
     <div className="empty">
       <p>{filtersActive ? 'No items match your filters.' : message}</p>
@@ -212,6 +219,22 @@ function Inventory() {
     <div className="page">
       <h1>Inventory</h1>
       <p className="subtitle">Everything currently in your pantry</p>
+
+      <div className="section-label" style={{ textAlign: 'center', marginBottom: '14px' }}>Pantry Health</div>
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+        <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#888', letterSpacing: '0.05em' }}>EXPIRED</div>
+          <div style={{ fontSize: '28px', fontWeight: 800, color: '#c0392b', marginTop: '4px' }}>{expiredCount}</div>
+        </div>
+        <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#888', letterSpacing: '0.05em' }}>SOON</div>
+          <div style={{ fontSize: '28px', fontWeight: 800, color: '#b9770e', marginTop: '4px' }}>{soonCount}</div>
+        </div>
+        <div style={{ flex: 1, border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#888', letterSpacing: '0.05em' }}>FRESH</div>
+          <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--green-dark)', marginTop: '4px' }}>{freshCount}</div>
+        </div>
+      </div>
 
       <div className="field">
         <input

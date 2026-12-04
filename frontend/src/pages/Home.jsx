@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useUser } from '../UserContext'
 
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  if (hour >= 17 && hour < 21) return 'Good evening'
+  return 'Good night'
+}
+
 function Home() {
   const { currentUser } = useUser()
   const navigate = useNavigate()
@@ -29,11 +37,12 @@ function Home() {
   const activeItems = items.filter(item => item.status === 'active')
   const expiringSoon = activeItems.filter(item => item.days_left !== null && item.days_left <= 3)
   const snapshot = [...activeItems].sort((a, b) => a.quantity - b.quantity).slice(0, 5)
+  const firstName = currentUser.name.split(' ')[0]
 
   return (
     <div className="page">
-      <h1>Home</h1>
-      <p className="subtitle">What's in your pantry today</p>
+      <h1>PantryPlus</h1>
+      <p className="subtitle">{getGreeting()}, {firstName} 👋</p>
 
       <div className="scan-actions">
         <Link to="/scan" className="btn-scan">

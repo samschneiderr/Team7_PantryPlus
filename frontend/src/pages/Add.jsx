@@ -13,7 +13,60 @@ function Add() {
   const [expirationDate, setExpirationDate] = useState('')
   const [errors, setErrors] = useState({})
   const [showToast, setShowToast] = useState(false)
+  const [toastMessage, setToastMessage] = useState('✓ Log successful')
   const [scanMessage, setScanMessage] = useState('')
+  const [autoSaving, setAutoSaving] = useState(false)
+
+  const fetchEstimatedDate = async (itemName, itemCategory) => {
+    try {
+      const response = await fetch('/api/estimate-expiration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: itemName, category: itemCategory }),
+      })
+      if (response.ok) {
+        const data = await response.json()
+        return data.expiration_date
+      }
+    } catch (err) {
+      // fall through and return null below
+    }
+    return null
+  }
+
+  const autoAddScannedItem = async (itemName, itemCategory) => {
+    setAutoSaving(true)
+    const estimatedDate = await fetchEstimatedDate(itemName, itemCategory)
+
+    try {
+      const response = await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: itemName,
+          quantity: 1,
+          category: itemCategory,
+          expiration_date: estimatedDate,
+          user_id: currentUser.id,
+        }),
+      })
+
+      if (response.ok) {
+        setToastMessage(`✓ Added: ${itemName}`)
+        setShowToast(true)
+        setTimeout(() => {
+          navigate('/scan')
+        }, 1200)
+      } else {
+        const data = await response.json()
+        setScanMessage(data.error || 'Could not save this item automatically. Please enter it manually.')
+        setAutoSaving(false)
+      }
+    } catch (err) {
+      setScanMessage('Could not reach the server. Please enter the item manually.')
+      setAutoSaving(false)
+    }
+  }
 
   useEffect(() => {
     const barcode = searchParams.get('barcode')
@@ -30,7 +83,8 @@ function Add() {
           setName(result.item_name)
           setCategory(result.category || 'Pantry')
           setQuantity('1')
-          setScanMessage(`✓ Recognized: ${result.item_name}. Please confirm quantity and enter the expiration date.`)
+          setScanMessage(`✓ Recognized: ${result.item_name}. Adding to your pantry...`)
+          autoAddScannedItem(result.item_name, result.category)
         } else {
           setScanMessage('Scan unsuccessful. Please enter the item manually.')
         }
@@ -64,6 +118,14 @@ function Add() {
     setScanMessage('')
   }
 
+  const handleCategoryBlur = () => {
+    if (!expirationDate && (name.trim() || category.trim())) {
+      fetchEstimatedDate(name, category).then((date) => {
+        if (date) setExpirationDate(date)
+      })
+    }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     const validationErrors = validate()
@@ -88,6 +150,7 @@ function Add() {
 
       if (response.ok) {
         clearForm()
+        setToastMessage('✓ Log successful')
         setShowToast(true)
         setTimeout(() => setShowToast(false), 2500)
       } else {
@@ -99,9 +162,23 @@ function Add() {
     }
   }
 
+  if (autoSaving) {
+    return (
+      <div className="page">
+        {showToast && <div className="toast">{toastMessage}</div>}
+        <h1>Add Item</h1>
+        {scanMessage && (
+          <p style={{ color: 'var(--green-dark)', fontSize: '13px', marginTop: '12px', fontWeight: 700 }}>
+            {scanMessage}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="page">
-      {showToast && <div className="toast">✓ Log successful</div>}
+      {showToast && <div className="toast">{toastMessage}</div>}
 
       <h1>Add Item</h1>
       <p className="subtitle">Manually add an item to your pantry</p>
@@ -149,6 +226,7 @@ function Add() {
             style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent' }}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
+            onBlur={handleCategoryBlur}
             placeholder="Pantry, Dairy, Produce..."
           />
         </div>

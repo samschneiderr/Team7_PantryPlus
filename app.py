@@ -9,6 +9,7 @@ from db.activity_db import init_activity_db, log_activity, get_activity_for_user
 from scan_to_add import lookup_barcode_online
 from db.shopping_db import init_shopping_db, get_shopping_list, add_to_shopping_list, remove_from_shopping_list, get_frequently_wasted_items
 from item_validation import validate_new_item
+from expiration_estimate import estimate_expiration_date
 
 PORT = 5001
 
@@ -105,10 +106,20 @@ class PantryRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": error})
                 return
 
+            if item["expiration_date"] is None:
+                item["expiration_date"] = estimate_expiration_date(item["name"], item["category"])
+
             item_id = add_item(item["name"], item["quantity"], item["unit"],
                                item["expiration_date"], item["category"], user_id=user_id)
             log_activity(user_id, "added", item["name"])
             self._send_json(201, {"id": item_id, "name": item["name"]})
+
+        elif parsed.path == "/api/estimate-expiration":
+            data = self._read_json_body()
+            name = data.get("name")
+            category = data.get("category")
+            estimated = estimate_expiration_date(name, category)
+            self._send_json(200, {"expiration_date": estimated.isoformat()})
 
         elif parsed.path == "/api/shopping-list/add":
             data = self._read_json_body()
