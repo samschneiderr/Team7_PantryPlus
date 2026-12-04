@@ -216,11 +216,14 @@ class PantryRequestHandler(BaseHTTPRequestHandler):
                 unit_part = f" {item.unit}" if item.unit else ""
                 log_activity(user_id, new_status, f"{amount}{unit_part} of {item.name}")
             else:
-                if new_status == "used":
+                if new_status in "used":
                     mark_item_used(item_id)
                 else:
                     mark_item_discarded(item_id)
                 log_activity(user_id, new_status, item.name)
+
+            if new_status in ("used", "thrown_out"):
+                add_to_shopping_list(user_id, item.name)
 
             self._send_json(200, {"success": True})
 
