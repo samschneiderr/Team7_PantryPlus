@@ -20,12 +20,6 @@ PantryPlus tracks what’s in your pantry, so nothing quietly expires. Add items
 
 👤 **Your own account** — sign up, log in, and your pantry is yours alone, nobody else can see or change it
 
-## Still Being Built
-
-- Sorting and filtering options on the Inventory page
-- A "forgot password" option for logging in
-- Making logins more secure behind the scenes
-
 ## How It's Built
 
 - **Backend:** Python + SQLite (a simple, lightweight database)
