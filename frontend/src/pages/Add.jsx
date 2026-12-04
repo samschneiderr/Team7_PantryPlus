@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useUser } from '../UserContext'
 
+const CATEGORY_OPTIONS = [
+  'Produce', 'Dairy', 'Meat & Seafood', 'Frozen', 'Bakery',
+  'Beverages', 'Snacks', 'Condiments', 'Pantry', 'Other',
+]
+
 function Add() {
   const { currentUser } = useUser()
   const navigate = useNavigate()
@@ -81,7 +86,7 @@ function Add() {
       .then((result) => {
         if (result.success) {
           setName(result.item_name)
-          setCategory(result.category || 'Pantry')
+          setCategory(result.category || 'Other')
           setQuantity('1')
           setScanMessage(`✓ Recognized: ${result.item_name}. Adding to your pantry...`)
           autoAddScannedItem(result.item_name, result.category)
@@ -118,9 +123,11 @@ function Add() {
     setScanMessage('')
   }
 
-  const handleCategoryBlur = () => {
-    if (!expirationDate && (name.trim() || category.trim())) {
-      fetchEstimatedDate(name, category).then((date) => {
+  const handleCategoryChange = (e) => {
+    const newCategory = e.target.value
+    setCategory(newCategory)
+    if (!expirationDate && (name.trim() || newCategory)) {
+      fetchEstimatedDate(name, newCategory).then((date) => {
         if (date) setExpirationDate(date)
       })
     }
@@ -220,15 +227,17 @@ function Add() {
 
         <div className="field">
           <label>Category</label>
-          <input
-            type="text"
+          <select
             className="value"
-            style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent' }}
+            style={{ width: '100%', border: '1px solid var(--border)', outline: 'none' }}
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            onBlur={handleCategoryBlur}
-            placeholder="Pantry, Dairy, Produce..."
-          />
+            onChange={handleCategoryChange}
+          >
+            <option value="">Choose a category...</option>
+            {CATEGORY_OPTIONS.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
