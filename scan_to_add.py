@@ -13,6 +13,7 @@ Acceptance criteria:
 """
 
 import random
+import re
 import sqlite3
 import json
 import urllib.request
@@ -30,6 +31,94 @@ BARCODE_CATALOG = {
 }
 
 SUCCESS_RATE = 0.98  # REQ002 requirement
+
+# The clean, fixed set of categories the whole app uses (filter dropdown,
+# Add Item form, and expiration estimates all agree on this list).
+CLEAN_CATEGORIES = [
+    "Produce", "Dairy", "Meat & Seafood", "Frozen", "Bakery",
+    "Beverages", "Snacks", "Condiments", "Pantry", "Other",
+]
+
+# Keywords checked against Open Food Facts' raw category text plus the
+# product name. Matching is whole-word only (see normalize_category), so
+# "lemon" won't match inside "lemonade", "pepper" won't match inside
+# "peppermint", etc. A product can match keywords from more than one
+# category (e.g. "Chicken Meatballs with Cheese" matches both Meat &
+# Seafood and Dairy) — normalize_category picks whichever category has
+# the most matching keywords, not just the first one found.
+CATEGORY_KEYWORDS = [
+    ("Dairy", [
+        "dairy", "dairies", "milk", "cheese", "cheeses",
+        "yogurt", "yogurts", "yoghurt", "yoghurts", "cream", "butter",
+    ]),
+    ("Meat & Seafood", [
+        "meat", "meats", "poultry", "fish", "seafood",
+        "beef", "pork", "chicken", "turkey", "sausage", "sausages", "bacon",
+        "meatball", "meatballs",
+    ]),
+    ("Frozen", ["frozen"]),
+    ("Bakery", [
+        "bread", "breads", "bakery", "pastry", "pastries",
+        "cake", "cakes", "viennoiserie", "bagel", "bagels", "tortilla", "tortillas",
+    ]),
+    ("Beverages", [
+        "beverage", "beverages", "drink", "drinks", "water",
+        "juice", "juices", "soda", "sodas", "coffee", "tea",
+        "lemonade", "lemonades",
+    ]),
+    ("Snacks", [
+        "snack", "snacks", "chip", "chips", "candy", "candies",
+        "chocolate", "chocolates", "biscuit", "biscuits", "cookie", "cookies",
+    ]),
+    ("Condiments", [
+        "sauce", "sauces", "condiment", "condiments", "spread", "spreads",
+        "dressing", "dressings", "ketchup", "mustard", "mayonnaise",
+        "jam", "jams", "honey",
+    ]),
+    ("Pantry", [
+        "canned", "cereal", "cereals", "pasta", "rice", "flour", "sugar",
+        "grain", "grains", "legume", "legumes", "bean", "beans",
+        "noodle", "noodles", "soup", "soups",
+    ]),
+    ("Produce", [
+        "fruit", "fruits", "vegetable", "vegetables", "produce", "salad", "salads",
+        "orange", "oranges", "banana", "bananas", "apple", "apples",
+        "grape", "grapes", "grapefruit", "grapefruits",
+        "strawberry", "strawberries", "blueberry", "blueberries",
+        "raspberry", "raspberries", "blackberry", "blackberries",
+        "melon", "melons", "watermelon", "watermelons", "cantaloupe", "cantaloupes",
+        "pineapple", "pineapples", "mango", "mangoes", "mangos",
+        "peach", "peaches", "pear", "pears", "plum", "plums",
+        "cherry", "cherries", "kiwi", "kiwis",
+        "lemon", "lemons", "lime", "limes", "avocado", "avocados",
+        "tomato", "tomatoes", "potato", "potatoes", "onion", "onions", "garlic",
+        "carrot", "carrots", "celery", "cucumber", "cucumbers",
+        "lettuce", "spinach", "kale", "cabbage", "broccoli", "cauliflower",
+        "pepper", "peppers", "squash", "zucchini", "zucchinis",
+        "mushroom", "mushrooms", "corn", "asparagus",
+        "beet", "beets", "radish", "radishes", "eggplant", "eggplants",
+        "artichoke", "artichokes",
+    ]),
+]
+
+
+def normalize_category(raw_categories_text, product_name=""):
+    """Map Open Food Facts' raw category text (and the product name, as a
+    backup signal) onto one of the clean categories in CLEAN_CATEGORIES.
+    If a product matches keywords from more than one category (e.g. a
+    chicken dish that also mentions cheese), whichever category has the
+    most matching keywords wins. Returns "Other" if nothing matches."""
+    text = f"{raw_categories_text or ''} {product_name or ''}".lower()
+
+    best_category = None
+    best_score = 0
+    for clean_category, keywords in CATEGORY_KEYWORDS:
+        score = sum(1 for keyword in keywords if re.search(rf"\b{re.escape(keyword)}\b", text))
+        if score > best_score:
+            best_score = score
+            best_category = clean_category
+
+    return best_category or "Other"
 
 
 def _init_db(db_path="pantry.db"):
@@ -130,6 +219,7 @@ def lookup_barcode_online(barcode, timeout=5):
     Look up a real product by barcode using the free, public Open Food
     Facts API (no API key required). Returns {"name": str, "category": str}
     if the product is found, or None if it's not found or the request fails.
+    The category is normalized to one of CLEAN_CATEGORIES.
     """
     url = f"https://world.openfoodfacts.org/api/v2/product/{barcode}.json?fields=product_name,categories"
     try:
@@ -146,8 +236,8 @@ def lookup_barcode_online(barcode, timeout=5):
     if not name:
         return None
 
-    categories = product.get("categories", "")
-    category = categories.split(",")[0].strip() if categories else "Pantry"
+    raw_categories = product.get("categories", "")
+    category = normalize_category(raw_categories, name)
 
     return {"name": name, "category": category}
 
